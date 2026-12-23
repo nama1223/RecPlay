@@ -110,15 +110,28 @@ export function SeekBarRow({
         )}
 
         <div className="row-track">
-          {/* 再生・編集モードでは波形上端のドット目印だけ残す（操作はコメントモード側） */}
-          {!showLane && clusters.map((cluster) => (
-            <span
-              key={cluster[0].id}
-              className="comment-dot"
-              style={{ left: `${xPct(cluster[0].time)}%` }}
-              aria-hidden="true"
-            />
-          ))}
+          {/* 再生・編集モードでは区間ラベルと同程度の厚みの帯を波形上端に置き、押せるようにする。
+              区間ラベル（z-index上位）と重なる位置ではラベルが優先される */}
+          {!showLane && clusters.map((cluster) => {
+            const first = cluster[0]
+            const isSelected = cluster.some((c) => selectedCommentIds.includes(c.id))
+            return (
+              <button
+                key={first.id}
+                className={`comment-marker${isSelected ? ' selected' : ''}`}
+                style={{ left: `${xPct(first.time)}%` }}
+                data-flag="comment"
+                title={cluster.length > 1 ? `コメント ${cluster.length}件` : first.text}
+                aria-label={cluster.length > 1 ? `コメント ${cluster.length}件` : `コメント: ${first.text}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onPointerUp={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); onCommentClick?.(cluster) }}
+              >
+                <span className="comment-marker-dot" aria-hidden="true" />
+                {cluster.length > 1 ? cluster.length : ''}
+              </button>
+            )
+          })}
           {/* Section overlays + labels */}
           {sections.map((section) => {
             if (section.startTime >= rowEnd || section.endTime <= rowStart) return null
@@ -177,7 +190,8 @@ export function SeekBarRow({
                   ) : (
                     <span
                       className="section-seekbar-label"
-                      style={{ left: `calc(${labelLeft}% + 3px)`, right: `${right}%`, color: section.color }}
+                      // 編集モードは開始旗（三角形、右へ約8px）が一文字目に被るため、旗の右から始める
+                      style={{ left: `calc(${labelLeft}% + 12px)`, maxWidth: '45%', color: section.color }}
                     >
                       {section.isExcluded ? '🚫 ' : ''}{section.label}
                     </span>

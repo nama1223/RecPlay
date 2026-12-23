@@ -301,8 +301,9 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  pointer-events: none;
-  z-index: 3;
+  /* コメント目印（z-index 4）より上位。重なる位置ではラベルが優先される */
+  pointer-events: auto;
+  z-index: 6;
   text-shadow: 0 0 4px #000, 0 0 4px #000;
   line-height: 1.2;
 }
@@ -2010,17 +2011,42 @@
   z-index: 5;
   -webkit-tap-highlight-color: transparent;
 }
-.comment-dot {
+/* 再生・編集モードのコメント目印。区間ラベル（高さ約13px）と同程度の厚みの帯で押せる。
+   区間ラベルは z-index 6 で上位のため、重なる位置ではラベルが優先される */
+.comment-marker {
   position: absolute;
-  top: 1px;
+  top: 0;
+  transform: translateX(-50%);
+  height: 14px;
+  min-width: 24px;
+  padding: 0 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 9px;
+  line-height: 1;
+  background: rgba(124, 58, 237, 0.28);
+  border: 1px solid rgba(167, 139, 250, 0.75);
+  border-top: none;
+  border-radius: 0 0 7px 7px;
+  color: #e9e4ff;
+  cursor: pointer;
+  z-index: 4;
+  -webkit-tap-highlight-color: transparent;
+}
+.comment-marker-dot {
   width: 5px;
   height: 5px;
-  margin-left: -2.5px;
   border-radius: 50%;
   background: #a78bfa;
   box-shadow: 0 0 4px rgba(167,139,250,0.8);
-  pointer-events: none;
-  z-index: 4;
+  flex-shrink: 0;
+}
+.comment-marker.selected {
+  background: #7c3aed;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(124,58,237,0.7);
 }
 .comment-bubble.selected {
   background: #7c3aed;

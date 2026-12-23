@@ -131,7 +131,7 @@ export default function App() {
   const onRemoteUpdate = useCallback((secs: Section[]) => importSections(secs), [importSections])
   const { lastSyncedAt, isDirty } = useSectionSync(fileKey, fileLoadCounter, mode, sections, onRemoteUpdate)
   const { comments, commentError, post: postComment, remove: removeComment, update: updateComment } =
-    useComments(fileKey, fileLoadCounter, mode === 'play' || mode === 'comment')
+    useComments(fileKey, fileLoadCounter, mode === 'play' || mode === 'comment' || mode === 'edit')
   const isAdmin = !!getAdminPassword()
   // ポップアップ表示中のコメント（近接まとめの場合は複数）。内容は最新の一覧から引く
   const [popupCommentIds, setPopupCommentIds] = useState<string[]>([])
