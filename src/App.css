@@ -1995,10 +1995,10 @@
 }
 .comment-bubble {
   position: absolute;
-  top: 1px;
+  top: 0;
   transform: translateX(-50%);
-  height: 16px;
-  min-width: 22px;
+  height: 15px;
+  min-width: 24px;
   padding: 0 3px;
   font-size: 10px;
   line-height: 1;
@@ -2009,6 +2009,18 @@
   cursor: pointer;
   z-index: 5;
   -webkit-tap-highlight-color: transparent;
+}
+.comment-dot {
+  position: absolute;
+  top: 1px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #a78bfa;
+  box-shadow: 0 0 4px rgba(167,139,250,0.8);
+  pointer-events: none;
+  z-index: 4;
 }
 .comment-bubble.selected {
   background: #7c3aed;

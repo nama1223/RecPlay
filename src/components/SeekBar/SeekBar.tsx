@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
 import { Section, AppMode, RecComment } from '../../types'
-import { SeekBarRow, LABEL_WIDTH, ROW_HEIGHT, COMMENT_LANE_HEIGHT, ROW_TOTAL_HEIGHT } from './SeekBarRow'
+import { SeekBarRow, LABEL_WIDTH, ROW_HEIGHT, COMMENT_LANE_HEIGHT, rowTotalHeight } from './SeekBarRow'
 
 interface Props {
   currentTime: number
@@ -63,6 +63,8 @@ export function SeekBar({
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null)
 
   const [seekbarHeight, setSeekbarHeight] = useState(DEFAULT_SEEKBAR_H)
+  const rowH = rowTotalHeight(mode)
+  const laneH = mode === 'comment' ? COMMENT_LANE_HEIGHT : 0
   const resizeDrag = useRef<{ startY: number; startH: number } | null>(null)
 
   // ── Long-press to select section ──────────────────────────────────────────
@@ -84,13 +86,13 @@ export function SeekBar({
       const rect = containerRef.current.getBoundingClientRect()
       const relY = clientY - rect.top
       const relX = clientX - rect.left - LABEL_WIDTH
-      const rowIndex = Math.floor(relY / ROW_TOTAL_HEIGHT)
+      const rowIndex = Math.floor(relY / rowH)
       const clampedRow = Math.max(0, Math.min(numRows - 1, rowIndex))
       const trackWidth = rect.width - LABEL_WIDTH
       const xFraction = trackWidth > 0 ? Math.max(0, Math.min(1, relX / trackWidth)) : 0
       return Math.max(0, Math.min(duration, clampedRow * secondsPerRow + xFraction * secondsPerRow))
     },
-    [numRows, secondsPerRow, duration],
+    [numRows, secondsPerRow, duration, rowH],
   )
   const getTimeFromPointerRef = useRef(getTimeFromPointer)
   useEffect(() => { getTimeFromPointerRef.current = getTimeFromPointer }, [getTimeFromPointer])
@@ -145,7 +147,7 @@ export function SeekBar({
     if (width <= 0) return
 
     const trackWidth = width - LABEL_WIDTH
-    const totalHeight = numRows * ROW_TOTAL_HEIGHT
+    const totalHeight = numRows * rowH
     canvas.width = width
     canvas.height = totalHeight
 
@@ -160,7 +162,7 @@ export function SeekBar({
     for (let row = 0; row < numRows; row++) {
       const rowStartTime = row * secondsPerRow
       const rowEndTime = Math.min((row + 1) * secondsPerRow, duration)
-      const rowY = row * ROW_TOTAL_HEIGHT + COMMENT_LANE_HEIGHT
+      const rowY = row * rowH + laneH
 
       const startBin = Math.floor((rowStartTime / duration) * totalBins)
       const endBin = Math.ceil((rowEndTime / duration) * totalBins)
@@ -174,7 +176,7 @@ export function SeekBar({
         ctx.fillRect(x, rowY + ROW_HEIGHT / 2 - barH / 2, Math.max(1, binPx - 0.5), barH)
       }
     }
-  }, [waveformSamples, numRows, secondsPerRow, duration, containerWidth])
+  }, [waveformSamples, numRows, secondsPerRow, duration, containerWidth, rowH, laneH])
 
   // ── Pointer handlers ───────────────────────────────────────────────────────
   const handleContainerPointerDown = (e: React.PointerEvent) => {
@@ -304,7 +306,7 @@ export function SeekBar({
             ref={canvasRef}
             style={{
               position: 'absolute', top: 0, left: 0,
-              width: '100%', height: numRows * ROW_TOTAL_HEIGHT,
+              width: '100%', height: numRows * rowH,
               pointerEvents: 'none',
             }}
           />

@@ -4,8 +4,11 @@ import { formatTime } from '../../utils/timeFormat'
 export const LABEL_WIDTH = 42
 export const ROW_HEIGHT = 36
 /** コメント専用レーンの高さ。波形の上部に置き、シーク操作と分離する */
-export const COMMENT_LANE_HEIGHT = 18
-export const ROW_TOTAL_HEIGHT = ROW_HEIGHT + COMMENT_LANE_HEIGHT
+export const COMMENT_LANE_HEIGHT = 15
+/** モードに応じた段の高さ。コメントレーンはコメントモードの時だけ表示する */
+export function rowTotalHeight(mode: AppMode): number {
+  return ROW_HEIGHT + (mode === 'comment' ? COMMENT_LANE_HEIGHT : 0)
+}
 
 /** ふきだし同士が重ならないよう、近接コメントをまとめる最小間隔（px） */
 const CLUSTER_MIN_GAP_PX = 26
@@ -73,14 +76,16 @@ export function SeekBarRow({
     }
   }
 
+  const showLane = mode === 'comment'
   return (
-    <div className="seekbar-row" style={{ height: ROW_TOTAL_HEIGHT }}>
+    <div className="seekbar-row" style={{ height: rowTotalHeight(mode) }}>
       <div className="row-label" style={{ width: LABEL_WIDTH }}>
         {formatTime(rowStart)}
       </div>
 
       <div className="row-main">
-        {/* コメント専用レーン（波形の上部。ここでのタップはシークにならない） */}
+        {/* コメント専用レーン（コメントモードのみ。ここでのタップはシークにならない） */}
+        {showLane && (
         <div className="comment-lane" style={{ height: COMMENT_LANE_HEIGHT }}>
           {clusters.map((cluster) => {
             const first = cluster[0]
@@ -102,8 +107,18 @@ export function SeekBarRow({
             )
           })}
         </div>
+        )}
 
         <div className="row-track">
+          {/* 再生・編集モードでは波形上端のドット目印だけ残す（操作はコメントモード側） */}
+          {!showLane && clusters.map((cluster) => (
+            <span
+              key={cluster[0].id}
+              className="comment-dot"
+              style={{ left: `${xPct(cluster[0].time)}%` }}
+              aria-hidden="true"
+            />
+          ))}
           {/* Section overlays + labels */}
           {sections.map((section) => {
             if (section.startTime >= rowEnd || section.endTime <= rowStart) return null
