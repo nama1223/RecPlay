@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
-import { Section, AppMode } from '../../types'
-import { SeekBarRow, LABEL_WIDTH, ROW_HEIGHT } from './SeekBarRow'
+import { Section, AppMode, RecComment } from '../../types'
+import { SeekBarRow, LABEL_WIDTH, ROW_HEIGHT, COMMENT_LANE_HEIGHT, ROW_TOTAL_HEIGHT } from './SeekBarRow'
 
 interface Props {
   currentTime: number
@@ -14,6 +14,9 @@ interface Props {
   onSeek: (time: number) => void
   onSectionUpdate: (id: string, updates: Partial<Section>) => void
   onSectionLabelClick?: (sectionId: string) => void
+  comments?: RecComment[]
+  selectedCommentIds?: string[]
+  onCommentClick?: (comments: RecComment[]) => void
 }
 
 const MIN_SEEKBAR_H = 60
@@ -50,6 +53,9 @@ export function SeekBar({
   onSeek,
   onSectionUpdate,
   onSectionLabelClick,
+  comments = [],
+  selectedCommentIds = [],
+  onCommentClick,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -78,7 +84,7 @@ export function SeekBar({
       const rect = containerRef.current.getBoundingClientRect()
       const relY = clientY - rect.top
       const relX = clientX - rect.left - LABEL_WIDTH
-      const rowIndex = Math.floor(relY / ROW_HEIGHT)
+      const rowIndex = Math.floor(relY / ROW_TOTAL_HEIGHT)
       const clampedRow = Math.max(0, Math.min(numRows - 1, rowIndex))
       const trackWidth = rect.width - LABEL_WIDTH
       const xFraction = trackWidth > 0 ? Math.max(0, Math.min(1, relX / trackWidth)) : 0
@@ -139,7 +145,7 @@ export function SeekBar({
     if (width <= 0) return
 
     const trackWidth = width - LABEL_WIDTH
-    const totalHeight = numRows * ROW_HEIGHT
+    const totalHeight = numRows * ROW_TOTAL_HEIGHT
     canvas.width = width
     canvas.height = totalHeight
 
@@ -154,7 +160,7 @@ export function SeekBar({
     for (let row = 0; row < numRows; row++) {
       const rowStartTime = row * secondsPerRow
       const rowEndTime = Math.min((row + 1) * secondsPerRow, duration)
-      const rowY = row * ROW_HEIGHT
+      const rowY = row * ROW_TOTAL_HEIGHT + COMMENT_LANE_HEIGHT
 
       const startBin = Math.floor((rowStartTime / duration) * totalBins)
       const endBin = Math.ceil((rowEndTime / duration) * totalBins)
@@ -173,6 +179,8 @@ export function SeekBar({
   // ── Pointer handlers ───────────────────────────────────────────────────────
   const handleContainerPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).dataset.flag) return
+    // コメントレーン内のタップはコメント操作専用（シークにしない）
+    if ((e.target as HTMLElement).closest('.comment-lane')) return
     pointerDownPos.current = { x: e.clientX, y: e.clientY }
     longPressFired.current = false
 
@@ -284,6 +292,10 @@ export function SeekBar({
               activeSectionId={activeSectionId}
               onFlagPointerDown={handleFlagPointerDown}
               onLabelClick={onSectionLabelClick}
+              comments={comments}
+              trackWidth={Math.max(0, containerWidth - LABEL_WIDTH)}
+              selectedCommentIds={selectedCommentIds}
+              onCommentClick={onCommentClick}
             />
           ))}
 
@@ -292,7 +304,7 @@ export function SeekBar({
             ref={canvasRef}
             style={{
               position: 'absolute', top: 0, left: 0,
-              width: '100%', height: numRows * ROW_HEIGHT,
+              width: '100%', height: numRows * ROW_TOTAL_HEIGHT,
               pointerEvents: 'none',
             }}
           />

@@ -5,6 +5,8 @@ import { useSeekBar } from './hooks/useSeekBar'
 import { useSettings } from './hooks/useSettings'
 import { useWaveform } from './hooks/useWaveform'
 import { useSectionSync } from './hooks/useSectionSync'
+import { useComments, getCommentAuthorId, getAdminPassword } from './hooks/useComments'
+import { CommentPanel, CommentEditForm } from './components/CommentPanel'
 import { OrgInfo, getStoredOrgs, storeOrg } from './hooks/useOrgAuth'
 import { computeWaveform, serializeWaveform, getWaveformResumeInfo, clearWaveformResume } from './utils/waveformCompute'
 import { normalizeFile, NormPhase, NORMALIZE_TARGET_LEVEL, restoreSampleRate44to48, normalizeAllSections } from './utils/normalize'
@@ -18,7 +20,7 @@ import { FileListPage } from './components/FileListPage'
 import { AdminPage } from './components/AdminPage'
 import { DialogHost, showToast, confirmDialog } from './components/dialog'
 import { formatTime } from './utils/timeFormat'
-import { AppMode, Section, ZOOM_LEVELS } from './types'
+import { AppMode, Section, RecComment, ZOOM_LEVELS } from './types'
 import { R2_PUBLIC_URL, WORKER_URL, buildWorkerAudioUrl } from './config'
 import './App.css'
 
@@ -80,7 +82,7 @@ export default function App() {
   const [scrollTarget, setScrollTarget] = useState<{ id: string; seq: number } | null>(null)
 
   // ── チュートリアル連携（橋渡し） ──────────────────────────────────
-  // ページID: files=ファイル一覧 / player=再生 / player-edit=編集 / player-settings=設定
+  // ページID: files=ファイル一覧 / player=再生 / player-edit=編集 / player-comment=コメント / player-settings=設定
   const screenRef = useRef(screen)
   screenRef.current = screen
   const modeRef = useRef(mode)
@@ -92,16 +94,16 @@ export default function App() {
       navigate: (id: string) => {
         if (id === 'files') {
           if (orgRef.current) setScreen('files')
-        } else if (id === 'player' || id === 'player-edit' || id === 'player-settings') {
+        } else if (id === 'player' || id === 'player-edit' || id === 'player-comment' || id === 'player-settings') {
           setScreen('player')
-          setMode(id === 'player-edit' ? 'edit' : id === 'player-settings' ? 'settings' : 'play')
+          setMode(id === 'player-edit' ? 'edit' : id === 'player-comment' ? 'comment' : id === 'player-settings' ? 'settings' : 'play')
         }
       },
       currentPage: () => {
         const s = screenRef.current
         if (s !== 'player') return s
         const m = modeRef.current
-        return m === 'edit' ? 'player-edit' : m === 'settings' ? 'player-settings' : 'player'
+        return m === 'edit' ? 'player-edit' : m === 'comment' ? 'player-comment' : m === 'settings' ? 'player-settings' : 'player'
       },
       snapshotKeys: () => ['recplay_settings'],
     }
@@ -128,6 +130,27 @@ export default function App() {
   const [normAllActive, setNormAllActive] = useState(false)
   const onRemoteUpdate = useCallback((secs: Section[]) => importSections(secs), [importSections])
   const { lastSyncedAt, isDirty } = useSectionSync(fileKey, fileLoadCounter, mode, sections, onRemoteUpdate)
+  const { comments, commentError, post: postComment, remove: removeComment, update: updateComment } =
+    useComments(fileKey, fileLoadCounter, mode === 'play' || mode === 'comment')
+  const isAdmin = !!getAdminPassword()
+  // ポップアップ表示中のコメント（近接まとめの場合は複数）。内容は最新の一覧から引く
+  const [popupCommentIds, setPopupCommentIds] = useState<string[]>([])
+  const [editingPopupId, setEditingPopupId] = useState<string | null>(null)
+  const popupComments = popupCommentIds
+    .map((id) => comments.find((c) => c.id === id))
+    .filter((c): c is RecComment => !!c)
+  const toggleCommentPopup = useCallback((cluster: RecComment[]) => {
+    const ids = cluster.map((c) => c.id)
+    setPopupCommentIds((prev) =>
+      prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? [] : ids)
+    setEditingPopupId(null)
+    if (cluster[0]) seek(cluster[0].time)
+  }, [seek])
+  const jumpToComment = useCallback((c: RecComment) => {
+    seek(c.time)
+    setPopupCommentIds([c.id])
+    setEditingPopupId(null)
+  }, [seek])
 
   // ── ?id= または ?url= パラメータ → 自動ログイン & 直接プレーヤー ──────────────────
   useEffect(() => {
@@ -216,7 +239,7 @@ export default function App() {
   }, [sections, setExcludedZones])
 
   useEffect(() => {
-    setSkipExcluded(mode === 'play')
+    setSkipExcluded(mode === 'play' || mode === 'comment')
   }, [mode, setSkipExcluded])
 
   const handleFileSelect = (url: string, key: string, name: string) => {
@@ -618,6 +641,9 @@ export default function App() {
                 onSeek={seek}
                 onSectionUpdate={updateSection}
                 onSectionLabelClick={handleSectionLabelClick}
+                comments={comments}
+                selectedCommentIds={popupCommentIds}
+                onCommentClick={toggleCommentPopup}
               />
 
               {mode !== 'settings' && (
@@ -638,7 +664,7 @@ export default function App() {
                 />
               )}
 
-              {mode !== 'settings' && (
+              {(mode === 'play' || mode === 'edit') && (
                 <SectionList
                   sections={sections}
                   mode={mode}
@@ -665,6 +691,63 @@ export default function App() {
                   onNormalizeAll={fileKey ? handleNormalizeAll : undefined}
                   normalizeAllActive={normAllActive}
                 />
+              )}
+
+              {mode === 'comment' && fileKey && (
+                <CommentPanel
+                  comments={comments}
+                  currentTime={currentTime}
+                  isAdmin={isAdmin}
+                  error={commentError}
+                  selectedId={popupCommentIds[0] ?? null}
+                  onPost={postComment}
+                  onUpdate={updateComment}
+                  onDelete={(id) => { removeComment(id); setPopupCommentIds((prev) => prev.filter((x) => x !== id)) }}
+                  onJump={jumpToComment}
+                />
+              )}
+
+              {popupComments.length > 0 && (
+                <div className="comment-popup" role="dialog" aria-label="コメント">
+                  <div className="comment-popup-head">
+                    <span>💬 {formatTime(popupComments[0].time)}{popupComments.length > 1 ? ` ほか${popupComments.length - 1}件` : ''}</span>
+                    <button className="comment-popup-close" onClick={() => { setPopupCommentIds([]); setEditingPopupId(null) }} aria-label="閉じる">✕</button>
+                  </div>
+                  {popupComments.map((c) => (
+                    <div key={c.id} className="comment-popup-item">
+                      <div className="comment-popup-meta">
+                        <span>{formatTime(c.time)}</span>
+                        {c.name && <span className="comment-item-name">{c.name}</span>}
+                      </div>
+                      {editingPopupId === c.id ? (
+                        <CommentEditForm
+                          comment={c}
+                          onSave={async (input) => { await updateComment(c.id, input); setEditingPopupId(null) }}
+                          onCancel={() => setEditingPopupId(null)}
+                        />
+                      ) : (
+                        <div className="comment-popup-body">
+                          {c.text}
+                          {c.updatedAt && <span className="comment-edited">（修正済み）</span>}
+                        </div>
+                      )}
+                      {(c.authorId === getCommentAuthorId() || isAdmin) && editingPopupId !== c.id && (
+                        <div className="comment-popup-btns">
+                          <button className="comment-btn tiny" onClick={() => setEditingPopupId(c.id)}>修正</button>
+                          <button
+                            className="comment-btn tiny danger"
+                            onClick={async () => {
+                              if (await confirmDialog('このコメントを削除しますか？')) {
+                                removeComment(c.id)
+                                setPopupCommentIds((prev) => prev.filter((x) => x !== c.id))
+                              }
+                            }}
+                          >削除</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
 
               {mode === 'settings' && (

@@ -125,6 +125,39 @@ async function listAllObjects(bucket, prefix) {
   return objects;
 }
 
+// ── コメント ──────────────────────────────────────────────────────────────
+// 保存先: R2 `comments/{fileKey}.json` に { comments: [...] }。
+// 投稿・修正・削除は Worker 側で現在の配列へマージして書き戻す（同時投稿の上書き回避）。
+// 削除・修正は投稿者ID一致か管理者合言葉（Authorization: Bearer ADMIN_PASSWORD）で許可。
+const COMMENT_TEXT_MAX = 500;
+const COMMENT_NAME_MAX = 40;
+const COMMENT_COUNT_MAX = 1000;
+
+async function loadComments(env, fileKey) {
+  const obj = await env.recplay_audio.get(`comments/${fileKey}.json`);
+  if (!obj) return [];
+  try {
+    const data = await obj.json();
+    return Array.isArray(data?.comments) ? data.comments : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveComments(env, fileKey, comments) {
+  await env.recplay_audio.put(`comments/${fileKey}.json`, JSON.stringify({ comments }), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+}
+
+function validateCommentFields(body) {
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  if (!text || text.length > COMMENT_TEXT_MAX) return null;
+  if (name.length > COMMENT_NAME_MAX) return null;
+  return { text, name };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -211,6 +244,63 @@ export default {
           httpMetadata: { contentType: 'application/json' },
         });
         return json({ ok: true });
+      }
+
+      // GET /comments?file={key} — コメント一覧
+      if (method === 'GET' && pathname === '/comments') {
+        const fileKey = url.searchParams.get('file');
+        if (!fileKey) return json({ error: 'missing file param' }, 400);
+        return json({ comments: await loadComments(env, fileKey) });
+      }
+
+      // POST /comments?file={key} — コメント投稿 { time, name, text, authorId }
+      if (method === 'POST' && pathname === '/comments') {
+        const fileKey = url.searchParams.get('file');
+        if (!fileKey) return json({ error: 'missing file param' }, 400);
+        const body = await request.json().catch(() => null);
+        const fields = validateCommentFields(body);
+        const time = Number(body?.time);
+        const authorId = typeof body?.authorId === 'string' ? body.authorId : '';
+        if (!fields || !Number.isFinite(time) || time < 0 || !authorId || authorId.length > 64) {
+          return json({ error: 'invalid comment' }, 400);
+        }
+        const comments = await loadComments(env, fileKey);
+        if (comments.length >= COMMENT_COUNT_MAX) return json({ error: 'too many comments' }, 400);
+        comments.push({
+          id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
+          time: Math.round(time * 1000) / 1000,
+          name: fields.name,
+          text: fields.text,
+          authorId,
+          createdAt: Date.now(),
+        });
+        await saveComments(env, fileKey, comments);
+        return json({ comments });
+      }
+
+      // PATCH /comments?file={key}&id={cid} — コメント修正 { name, text, authorId }
+      // DELETE /comments?file={key}&id={cid} — コメント削除 { authorId }
+      if ((method === 'PATCH' || method === 'DELETE') && pathname === '/comments') {
+        const fileKey = url.searchParams.get('file');
+        const cid = url.searchParams.get('id');
+        if (!fileKey || !cid) return json({ error: 'missing file or id param' }, 400);
+        const body = await request.json().catch(() => ({}));
+        const comments = await loadComments(env, fileKey);
+        const idx = comments.findIndex((c) => c.id === cid);
+        if (idx === -1) return json({ error: 'comment not found' }, 404);
+        const authorId = typeof body?.authorId === 'string' ? body.authorId : '';
+        if (!isAdmin(request, env) && comments[idx].authorId !== authorId) {
+          return json({ error: 'forbidden' }, 401);
+        }
+        if (method === 'DELETE') {
+          comments.splice(idx, 1);
+        } else {
+          const fields = validateCommentFields(body);
+          if (!fields) return json({ error: 'invalid comment' }, 400);
+          comments[idx] = { ...comments[idx], name: fields.name, text: fields.text, updatedAt: Date.now() };
+        }
+        await saveComments(env, fileKey, comments);
+        return json({ comments });
       }
 
       // GET /resolve?id={shortId} — プレフィックスマッチで完全なキーを取得する
@@ -374,6 +464,12 @@ export default {
             httpMetadata: { contentType: 'application/json' },
           });
         }
+        const commentObj = await env.recplay_audio.get(`comments/${key}.json`);
+        if (commentObj) {
+          await env.recplay_audio.put(`comments/${newKey}.json`, commentObj.body, {
+            httpMetadata: { contentType: 'application/json' },
+          });
+        }
         return json({ ok: true, newKey });
       }
 
@@ -385,6 +481,7 @@ export default {
           env.recplay_audio.delete(key),
           env.recplay_audio.delete(`sections/${key}.json`),
           env.recplay_audio.delete(`waveforms/${key}.json`),
+          env.recplay_audio.delete(`comments/${key}.json`),
         ]);
         return json({ ok: true });
       }
@@ -398,6 +495,7 @@ export default {
             env.recplay_audio.delete(key),
             env.recplay_audio.delete(`sections/${key}.json`),
             env.recplay_audio.delete(`waveforms/${key}.json`),
+            env.recplay_audio.delete(`comments/${key}.json`),
           ]),
         );
         return json({ ok: true });
@@ -423,6 +521,20 @@ export default {
             httpMetadata: { contentType: 'application/json' },
           });
           await env.recplay_audio.delete(`sections/${key}.json`);
+        }
+        const waveObj = await env.recplay_audio.get(`waveforms/${key}.json`);
+        if (waveObj) {
+          await env.recplay_audio.put(`waveforms/${newKey}.json`, waveObj.body, {
+            httpMetadata: { contentType: 'application/json' },
+          });
+          await env.recplay_audio.delete(`waveforms/${key}.json`);
+        }
+        const commentObj = await env.recplay_audio.get(`comments/${key}.json`);
+        if (commentObj) {
+          await env.recplay_audio.put(`comments/${newKey}.json`, commentObj.body, {
+            httpMetadata: { contentType: 'application/json' },
+          });
+          await env.recplay_audio.delete(`comments/${key}.json`);
         }
         return json({ ok: true, newKey });
       }
@@ -501,6 +613,8 @@ export default {
         await Promise.all([
           env.recplay_audio.delete(key),
           env.recplay_audio.delete(`sections/${key}.json`),
+          env.recplay_audio.delete(`waveforms/${key}.json`),
+          env.recplay_audio.delete(`comments/${key}.json`),
         ]);
         return json({ ok: true });
       }
@@ -547,6 +661,7 @@ export default {
             env.recplay_audio.delete(obj.key),
             env.recplay_audio.delete(`sections/${obj.key}.json`),
             env.recplay_audio.delete(`waveforms/${obj.key}.json`),
+            env.recplay_audio.delete(`comments/${obj.key}.json`),
           ]);
         }
       }

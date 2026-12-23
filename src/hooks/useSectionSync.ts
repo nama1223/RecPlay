@@ -35,7 +35,7 @@ export interface SyncStatus {
 export function useSectionSync(
   fileKey: string | null,
   fileLoadCounter: number,
-  mode: 'play' | 'edit' | 'settings',
+  mode: 'play' | 'edit' | 'comment' | 'settings',
   sections: Section[],
   onRemoteUpdate: (sections: Section[]) => void,
 ): SyncStatus {
@@ -157,7 +157,7 @@ export function useSectionSync(
 
   // ── Play mode: poll every 10 s ────────────────────────────────────────────
   useEffect(() => {
-    if (mode !== 'play' || !fileKey) return
+    if ((mode !== 'play' && mode !== 'comment') || !fileKey) return
     pollTimerRef.current = setInterval(async () => {
       const data = await fetchRemote()
       if (!mountedRef.current || !data?.sections?.length) return
