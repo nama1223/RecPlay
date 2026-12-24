@@ -2003,10 +2003,12 @@
   padding: 0 3px;
   font-size: 10px;
   line-height: 1;
-  background: rgba(124, 58, 237, 0.35);
-  border: 1px solid #7c3aed;
+  background: #ffd60a;
+  border: 1px solid #111;
   border-radius: 8px;
-  color: #e9e4ff;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,0.65);
+  color: #111;
+  font-weight: 700;
   cursor: pointer;
   z-index: 5;
   -webkit-tap-highlight-color: transparent;
@@ -2026,32 +2028,32 @@
   gap: 2px;
   font-size: 9px;
   line-height: 1;
-  background: rgba(124, 58, 237, 0.28);
-  border: 1px solid rgba(167, 139, 250, 0.75);
+  background: #ffd60a;
+  border: 1px solid #111;
   border-top: none;
   border-radius: 0 0 7px 7px;
-  color: #e9e4ff;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,0.65);
+  color: #111;
+  font-weight: 700;
   cursor: pointer;
   z-index: 4;
   -webkit-tap-highlight-color: transparent;
 }
 .comment-marker-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #a78bfa;
-  box-shadow: 0 0 4px rgba(167,139,250,0.8);
+  background: #111;
   flex-shrink: 0;
 }
-.comment-marker.selected {
-  background: #7c3aed;
-  color: #fff;
-  box-shadow: 0 0 8px rgba(124,58,237,0.7);
-}
+.comment-marker.selected,
 .comment-bubble.selected {
-  background: #7c3aed;
+  background: #ff4d6d;
   color: #fff;
-  box-shadow: 0 0 8px rgba(124,58,237,0.7);
+  box-shadow: 0 0 0 1.5px #fff, 0 0 8px rgba(255,77,109,0.9);
+}
+.comment-marker.selected .comment-marker-dot {
+  background: #fff;
 }
 .comments-panel {
   flex: 1;
