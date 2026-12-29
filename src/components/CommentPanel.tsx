@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { RecComment } from '../types'
-import { getCommentAuthorId, getCommentName, setCommentName } from '../hooks/useComments'
+import {
+  getCommentAuthorId, getCommentName, setCommentName,
+  getCommentColorPref, setCommentColorPref,
+} from '../hooks/useComments'
+import {
+  COMMENT_COLOR_PRESETS, commentColor, commentOpacity, commentForeground,
+  commentSwatchStyle, commentItemStyle, effectiveOpacity, rgba,
+} from '../utils/commentColor'
 import { formatTime } from '../utils/timeFormat'
 import { confirmDialog } from './dialog'
 
@@ -10,25 +17,88 @@ interface Props {
   isAdmin: boolean
   error: string
   selectedId: string | null
-  onPost: (input: { time: number; name: string; text: string }) => Promise<void>
-  onUpdate: (commentId: string, input: { name: string; text: string }) => Promise<void>
+  onPost: (input: { time: number; name: string; text: string; color: string; opacity: number }) => Promise<void>
+  onUpdate: (commentId: string, input: { name: string; text: string; color: string; opacity: number }) => Promise<void>
   onDelete: (commentId: string) => void
   onJump: (comment: RecComment) => void
+}
+
+/** 色と濃さの指定（投稿欄・修正欄で共用）。透過するのは目印の塗りだけで、縁取りは不透明のまま残る */
+export function CommentColorPicker({ color, opacity, onChange }: {
+  color: string
+  opacity: number
+  onChange: (color: string, opacity: number) => void
+}) {
+  const percent = Math.round(opacity * 100)
+  return (
+    <div className="comment-color-row">
+      <span className="comment-color-label">色</span>
+      <span className="comment-color-presets">
+        {COMMENT_COLOR_PRESETS.map(preset => (
+          <button
+            key={preset.color}
+            type="button"
+            className={`comment-color-preset${color === preset.color ? ' active' : ''}`}
+            style={{ background: rgba(preset.color, effectiveOpacity(opacity)) }}
+            title={preset.label}
+            aria-label={`色：${preset.label}`}
+            aria-pressed={color === preset.color}
+            onClick={() => onChange(preset.color, opacity)}
+          />
+        ))}
+      </span>
+      <input
+        type="color"
+        className="comment-color-input"
+        value={color}
+        onChange={e => onChange(e.target.value, opacity)}
+        aria-label="色を自由に選ぶ"
+        title="色を自由に選ぶ"
+      />
+      <label className="comment-opacity-label">
+        濃さ
+        <input
+          type="range"
+          className="comment-opacity-range"
+          min={15}
+          max={100}
+          step={5}
+          value={percent}
+          onChange={e => onChange(color, Number(e.target.value) / 100)}
+          aria-label="目印の濃さ（不透明度）"
+        />
+        <span className="comment-opacity-value">{percent}%</span>
+      </label>
+      <span
+        className="comment-color-preview"
+        style={{
+          background: rgba(color, effectiveOpacity(opacity)),
+          color: commentForeground(color, opacity),
+        }}
+        aria-hidden="true"
+      >
+        💬
+      </span>
+    </div>
+  )
 }
 
 /** コメント修正フォーム（ポップアップと一覧で共用） */
 export function CommentEditForm({ comment, onSave, onCancel }: {
   comment: RecComment
-  onSave: (input: { name: string; text: string }) => Promise<void>
+  onSave: (input: { name: string; text: string; color: string; opacity: number }) => Promise<void>
   onCancel: () => void
 }) {
   const [name, setName] = useState(comment.name)
   const [text, setText] = useState(comment.text)
+  // 色指定なしの既存コメントは従来の黄色・不透明から始まる
+  const [color, setColor] = useState(() => commentColor(comment))
+  const [opacity, setOpacity] = useState(() => commentOpacity(comment))
   const [saving, setSaving] = useState(false)
   const save = async () => {
     if (!text.trim() || saving) return
     setSaving(true)
-    try { await onSave({ name, text }) } catch { /* エラーはパネル上部に表示される */ } finally { setSaving(false) }
+    try { await onSave({ name, text, color, opacity }) } catch { /* エラーはパネル上部に表示される */ } finally { setSaving(false) }
   }
   return (
     <div className="comment-edit" onClick={e => e.stopPropagation()}>
@@ -50,6 +120,11 @@ export function CommentEditForm({ comment, onSave, onCancel }: {
         aria-label="コメント本文"
         autoFocus
       />
+      <CommentColorPicker
+        color={color}
+        opacity={opacity}
+        onChange={(c, o) => { setColor(c); setOpacity(o) }}
+      />
       <div className="comment-edit-btns">
         <button className="comment-btn primary" onClick={save} disabled={!text.trim() || saving}>
           {saving ? '保存中…' : '保存'}
@@ -68,6 +143,7 @@ export function CommentEditForm({ comment, onSave, onCancel }: {
 export function CommentPanel({ comments, currentTime, isAdmin, error, selectedId, onPost, onUpdate, onDelete, onJump }: Props) {
   const [name, setName] = useState(() => getCommentName())
   const [text, setText] = useState('')
+  const [colorPref, setColorPref] = useState(() => getCommentColorPref())
   const [posting, setPosting] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const authorId = getCommentAuthorId()
@@ -76,8 +152,9 @@ export function CommentPanel({ comments, currentTime, isAdmin, error, selectedId
     if (!text.trim() || posting) return
     setPosting(true)
     try {
-      await onPost({ time: currentTime, name, text })
+      await onPost({ time: currentTime, name, text, color: colorPref.color, opacity: colorPref.opacity })
       setCommentName(name)
+      setCommentColorPref(colorPref.color, colorPref.opacity)
       setText('')
     } catch { /* エラーはパネル上部に表示される */ } finally {
       setPosting(false)
@@ -120,6 +197,14 @@ export function CommentPanel({ comments, currentTime, isAdmin, error, selectedId
             {posting ? '送信中…' : '送信'}
           </button>
         </div>
+        <CommentColorPicker
+          color={colorPref.color}
+          opacity={colorPref.opacity}
+          onChange={(color, opacity) => {
+            setColorPref({ color, opacity })
+            setCommentColorPref(color, opacity)
+          }}
+        />
         <div className="comment-note">
           投稿位置は再生位置に追随します。再生位置を動かしてから送信してください。
         </div>
@@ -133,8 +218,10 @@ export function CommentPanel({ comments, currentTime, isAdmin, error, selectedId
           <div
             key={c.id}
             className={`comment-item${c.id === selectedId ? ' selected' : ''}`}
+            style={commentItemStyle(c, c.id === selectedId)}
             onClick={() => onJump(c)}
           >
+            <span className="comment-swatch" style={commentSwatchStyle(c)} aria-hidden="true" />
             <span className="comment-item-time">{formatTime(c.time)}</span>
             <span className="comment-item-body">
               {c.name && <span className="comment-item-name">{c.name}：</span>}

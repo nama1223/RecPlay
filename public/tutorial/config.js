@@ -47,10 +47,11 @@ window.NAMA_TUTORIAL_CONFIG = {
       ]
     },
     {
-      id: 'comment', page: 'player', title: 'コメント', desc: '好きな位置にコメントを残す方法', icon: 'yay', since: 6,
+      id: 'comment', page: 'player', title: 'コメント', desc: '好きな位置にコメントを残す方法', icon: 'yay', since: 7,
       steps: [
         { page: 'player', target: '.mode-selector', mode: 'tap', pose: 'point', text: '上のボタンで「💬 コメント」に切り替えると、コメントモードになりナマ。押してみるナマ。' },
         { page: 'player-comment', target: '.comments-panel', pose: 'point', text: '投稿欄ナマ。投稿位置は今の再生位置に追随するから、波形をタップしたり再生・スキップで位置を合わせてから送信するナマ。名前は空欄でも大丈夫ナマ。' },
+        { page: 'player-comment', target: '.comment-color-row', pose: 'point', text: '投稿・修正の時に、目印の色と濃さも選べるナマ。自分の色を決めておくと、複数人のコメントが見分けやすいナマ。選んだ色は次回もそのまま使われナマ。' },
         { page: 'player-comment', target: '.seekbar-wrapper', mode: 'tap', pose: 'point', text: 'コメントは波形の上にある細い帯に💬マークで出るナマ。マークを押すと中身が開いて、もう一度押すと閉じナマ。波形そのもののタップは今まで通りシークになるナマ。' },
         { page: 'player-comment', target: '.comment-list', mode: 'free', pose: 'point', text: '下の一覧は曲の位置順ナマ。押すとその位置へジャンプしナマ。自分のコメントは、ここや💬の中身から修正・削除もできナマ。' }
       ]

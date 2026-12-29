@@ -9,6 +9,10 @@ export interface RecComment {
   name: string
   text: string
   authorId: string
+  /** 目印の色（#rrggbb）。色指定なしの既存コメントには無い＝従来の黄色 */
+  color?: string
+  /** 目印の不透明度 0〜1。既存コメントには無い＝1（不透明） */
+  opacity?: number
   createdAt: number
   updatedAt?: number
 }

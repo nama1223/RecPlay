@@ -1,5 +1,6 @@
 import { Section, AppMode, RecComment } from '../../types'
 import { formatTime } from '../../utils/timeFormat'
+import { commentMarkerStyle, commentColor, commentOpacity, commentForeground } from '../../utils/commentColor'
 
 export const LABEL_WIDTH = 42
 export const ROW_HEIGHT = 36
@@ -94,7 +95,7 @@ export function SeekBarRow({
               <button
                 key={first.id}
                 className={`comment-bubble${isSelected ? ' selected' : ''}`}
-                style={{ left: `${xPct(first.time)}%` }}
+                style={{ left: `${xPct(first.time)}%`, ...commentMarkerStyle(first, isSelected) }}
                 data-flag="comment"
                 title={cluster.length > 1 ? `コメント ${cluster.length}件` : first.text}
                 aria-label={cluster.length > 1 ? `コメント ${cluster.length}件` : `コメント: ${first.text}`}
@@ -119,7 +120,7 @@ export function SeekBarRow({
               <button
                 key={first.id}
                 className={`comment-marker${isSelected ? ' selected' : ''}`}
-                style={{ left: `${xPct(first.time)}%` }}
+                style={{ left: `${xPct(first.time)}%`, ...commentMarkerStyle(first, isSelected) }}
                 data-flag="comment"
                 title={cluster.length > 1 ? `コメント ${cluster.length}件` : first.text}
                 aria-label={cluster.length > 1 ? `コメント ${cluster.length}件` : `コメント: ${first.text}`}
@@ -127,7 +128,11 @@ export function SeekBarRow({
                 onPointerUp={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); onCommentClick?.(cluster) }}
               >
-                <span className="comment-marker-dot" aria-hidden="true" />
+                <span
+                  className="comment-marker-dot"
+                  style={isSelected ? undefined : { background: commentForeground(commentColor(first), commentOpacity(first)) }}
+                  aria-hidden="true"
+                />
                 {cluster.length > 1 ? cluster.length : ''}
               </button>
             )

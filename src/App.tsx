@@ -20,6 +20,7 @@ import { FileListPage } from './components/FileListPage'
 import { AdminPage } from './components/AdminPage'
 import { DialogHost, showToast, confirmDialog } from './components/dialog'
 import { formatTime } from './utils/timeFormat'
+import { commentSwatchStyle } from './utils/commentColor'
 import { AppMode, Section, RecComment, ZOOM_LEVELS } from './types'
 import { R2_PUBLIC_URL, WORKER_URL, buildWorkerAudioUrl } from './config'
 import './App.css'
@@ -716,6 +717,7 @@ export default function App() {
                   {popupComments.map((c) => (
                     <div key={c.id} className="comment-popup-item">
                       <div className="comment-popup-meta">
+                        <span className="comment-swatch" style={commentSwatchStyle(c)} aria-hidden="true" />
                         <span>{formatTime(c.time)}</span>
                         {c.name && <span className="comment-item-name">{c.name}</span>}
                       </div>

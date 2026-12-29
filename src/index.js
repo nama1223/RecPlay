@@ -150,12 +150,26 @@ async function saveComments(env, fileKey, comments) {
   });
 }
 
+const COMMENT_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
 function validateCommentFields(body) {
   const text = typeof body?.text === 'string' ? body.text.trim() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   if (!text || text.length > COMMENT_TEXT_MAX) return null;
   if (name.length > COMMENT_NAME_MAX) return null;
-  return { text, name };
+  // 色・不透明度は任意（無ければ既存コメント扱い＝従来表示）。
+  // 色は #rrggbb 形式のみ受け付け、不透明度は数値を 0〜1 に丸める。形式外は弾く。
+  let color;
+  if (body?.color !== undefined && body?.color !== null) {
+    if (typeof body.color !== 'string' || !COMMENT_COLOR_RE.test(body.color)) return null;
+    color = body.color.toLowerCase();
+  }
+  let opacity;
+  if (body?.opacity !== undefined && body?.opacity !== null) {
+    if (typeof body.opacity !== 'number' || !Number.isFinite(body.opacity)) return null;
+    opacity = Math.round(Math.min(1, Math.max(0, body.opacity)) * 1000) / 1000;
+  }
+  return { text, name, color, opacity };
 }
 
 export default {
@@ -253,7 +267,7 @@ export default {
         return json({ comments: await loadComments(env, fileKey) });
       }
 
-      // POST /comments?file={key} — コメント投稿 { time, name, text, authorId }
+      // POST /comments?file={key} — コメント投稿 { time, name, text, authorId, color?, opacity? }
       if (method === 'POST' && pathname === '/comments') {
         const fileKey = url.searchParams.get('file');
         if (!fileKey) return json({ error: 'missing file param' }, 400);
@@ -271,6 +285,8 @@ export default {
           time: Math.round(time * 1000) / 1000,
           name: fields.name,
           text: fields.text,
+          ...(fields.color !== undefined ? { color: fields.color } : {}),
+          ...(fields.opacity !== undefined ? { opacity: fields.opacity } : {}),
           authorId,
           createdAt: Date.now(),
         });
@@ -278,7 +294,7 @@ export default {
         return json({ comments });
       }
 
-      // PATCH /comments?file={key}&id={cid} — コメント修正 { name, text, authorId }
+      // PATCH /comments?file={key}&id={cid} — コメント修正 { name, text, authorId, color?, opacity? }（色・濃さ省略時は既存値を保持）
       // DELETE /comments?file={key}&id={cid} — コメント削除 { authorId }
       if ((method === 'PATCH' || method === 'DELETE') && pathname === '/comments') {
         const fileKey = url.searchParams.get('file');
@@ -297,7 +313,14 @@ export default {
         } else {
           const fields = validateCommentFields(body);
           if (!fields) return json({ error: 'invalid comment' }, 400);
-          comments[idx] = { ...comments[idx], name: fields.name, text: fields.text, updatedAt: Date.now() };
+          comments[idx] = {
+            ...comments[idx],
+            name: fields.name,
+            text: fields.text,
+            ...(fields.color !== undefined ? { color: fields.color } : {}),
+            ...(fields.opacity !== undefined ? { opacity: fields.opacity } : {}),
+            updatedAt: Date.now(),
+          };
         }
         await saveComments(env, fileKey, comments);
         return json({ comments });
