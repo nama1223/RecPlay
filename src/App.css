@@ -12,13 +12,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 10px;
+  gap: 6px;
+  padding: 4px 8px;
   background: linear-gradient(135deg, #1e1e42 0%, #2a1e52 100%);
   border-bottom: 1px solid #3a2a6a;
   flex-shrink: 0;
 }
 
 .app-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
   font-size: 17px;
   font-weight: 700;
   color: #c084fc;
@@ -27,6 +33,10 @@
 
 /* Org name in header: looks like text but acts as link to file list */
 .org-name-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: none;
   border: none;
   padding: 0;
@@ -82,12 +92,14 @@
 /* ── Mode Selector ── */
 .mode-selector {
   display: flex;
-  gap: 4px;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 .mode-btn {
-  padding: 5px 10px;
-  border-radius: 20px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  white-space: nowrap;
   font-size: 12px;
   background: transparent;
   color: #9988cc;
