@@ -11,6 +11,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,ico,webp}'],
         skipWaiting: true,
         clientsClaim: true,
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/tutorial\//, /sw\.js$/],
       },
       includeAssets: ['NamaRecPlay192.png', 'NamaRecPlay512.png', 'NamaRecPlay1024.png'],
       manifest: {

@@ -15,3 +15,16 @@ if ('serviceWorker' in navigator) {
     window.location.reload()
   })
 }
+
+// キャッシュ自動削除の対象から外すよう要求（同一オリジン全アプリ分が守られる）
+try {
+  if (navigator.storage?.persist) {
+    const askPersist = () => {
+      navigator.storage.persisted()
+        .then(p => { if (!p) return navigator.storage.persist() })
+        .catch(() => {})
+    }
+    askPersist()
+    window.addEventListener('pointerdown', askPersist, { once: true })
+  }
+} catch { /* 非対応環境では何もしない */ }
